@@ -1,15 +1,15 @@
 /**
  * Vercel Blob Upload Action
- * 
+ *
  * This GitHub Action uploads files to Vercel Blob storage using the official Vercel Blob SDK.
  * It accepts a source file path, destination path, and read-write token as inputs.
  */
 
 // Import required modules
-import * as core from '@actions/core';  // GitHub Actions toolkit for inputs, outputs, and logging
-import fs from 'fs';                    // Node.js file system module for file operations
-import path from 'path';                // Node.js path module for path operations
-import { put } from '@vercel/blob';     // Vercel Blob SDK for uploading files
+import * as core from '@actions/core'; // GitHub Actions toolkit for inputs, outputs, and logging
+import fs from 'fs'; // Node.js file system module for file operations
+import path from 'path'; // Node.js path module for path operations
+import { put } from '@vercel/blob'; // Vercel Blob SDK for uploading files
 
 /**
  * Recursively gets all files in a directory
@@ -20,7 +20,7 @@ import { put } from '@vercel/blob';     // Vercel Blob SDK for uploading files
 function getAllFiles(dirPath: string, fileList: string[] = []): string[] {
   const files = fs.readdirSync(dirPath);
 
-  files.forEach(file => {
+  files.forEach((file) => {
     const filePath = path.join(dirPath, file);
     const stat = fs.statSync(filePath);
 
@@ -42,11 +42,17 @@ function getAllFiles(dirPath: string, fileList: string[] = []): string[] {
  * @param destinationPath - Destination path in Vercel Blob storage
  * @returns Promise resolving to the upload result
  */
-async function uploadFile(filePath: string, destinationPath: string): Promise<void> {
+async function uploadFile(
+  filePath: string,
+  destinationPath: string,
+  addRandomSuffix: boolean,
+): Promise<void> {
   const fileStream = fs.createReadStream(filePath);
-  
+
   await put(destinationPath, fileStream, {
-    access: 'public'
+    access: 'public',
+    addRandomSuffix,
+    allowOverwrite: true,
   });
 }
 
@@ -61,11 +67,16 @@ async function run(): Promise<void> {
     const sourcePath = core.getInput('source', { required: true });
     const destinationPath = core.getInput('destination', { required: true });
     const token = core.getInput('read-write-token', { required: true });
+    const addRandomSuffix = core.getBooleanInput('add-random-suffix', {
+      required: false,
+    });
 
     // Validate that the token was provided
     // This is a critical security requirement for accessing Vercel Blob storage
     if (!token) {
-      throw new Error('Vercel Blob read-write token is required. Please set the read-write-token input with your BLOB_READ_WRITE_TOKEN.');
+      throw new Error(
+        'Vercel Blob read-write token is required. Please set the read-write-token input with your BLOB_READ_WRITE_TOKEN.',
+      );
     }
 
     // Check if the source path exists before attempting upload
@@ -83,17 +94,19 @@ async function run(): Promise<void> {
     // Handle single file upload
     if (stat.isFile()) {
       core.info(`Uploading file from ${sourcePath} to ${destinationPath}`);
-      await uploadFile(sourcePath, destinationPath);
-      core.info('File uploaded successfully to Vercel Blob. Check your Vercel dashboard to access the file.');
+      await uploadFile(sourcePath, destinationPath, addRandomSuffix);
+      core.info(
+        'File uploaded successfully to Vercel Blob. Check your Vercel dashboard to access the file.',
+      );
       return;
     }
 
     // Handle folder upload
     if (stat.isDirectory()) {
       core.info(`Uploading folder from ${sourcePath} to ${destinationPath}`);
-      
+
       const files = getAllFiles(sourcePath);
-      
+
       if (files.length === 0) {
         core.warning('No files found in the specified directory.');
         return;
@@ -107,26 +120,30 @@ async function run(): Promise<void> {
         const relativePath = path.relative(sourcePath, filePath);
         // Create destination path by joining the destination with the relative path
         const fileDestination = path.posix.join(destinationPath, relativePath);
-        
+
         core.info(`Uploading: ${relativePath} → ${fileDestination}`);
-        await uploadFile(filePath, fileDestination);
+        await uploadFile(filePath, fileDestination, addRandomSuffix);
       }
 
-      core.info(`Successfully uploaded ${files.length} files to Vercel Blob. Check your Vercel dashboard to access the files.`);
+      core.info(
+        `Successfully uploaded ${files.length} files to Vercel Blob. Check your Vercel dashboard to access the files.`,
+      );
       return;
     }
 
     // If neither file nor directory, throw error
-    throw new Error(`Source path is neither a file nor a directory: ${sourcePath}`);
-
+    throw new Error(
+      `Source path is neither a file nor a directory: ${sourcePath}`,
+    );
   } catch (error) {
     // Handle any errors that occur during the upload process
     // This will mark the action as failed and display the error message in the workflow
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    const errorMessage =
+      error instanceof Error ? error.message : 'Unknown error occurred';
     core.setFailed(errorMessage);
   }
 }
 
 // Execute the main function
 // This is the entry point when the action runs
-run(); 
+run();

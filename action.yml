@@ -24,6 +24,18 @@ inputs:
     description: "Vercel Blob read-write token (BLOB_READ_WRITE_TOKEN)"
     required: true
 
+  # Let Vercel append a random suffix to uploaded blob keys
+  add-random-suffix:
+    description: "Let Vercel append a random suffix to uploaded blob keys"
+    required: false
+    default: "true"
+
+  # Allow overwriting existing blobs
+  allow-overwrite:
+    description: "Allow overwriting existing blobs"
+    required: false
+    default: "false"
+
 # Output values that this action provides to subsequent workflow steps
 outputs:
   # URL of the uploaded blob file

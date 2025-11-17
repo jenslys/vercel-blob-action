@@ -3248,183 +3248,6 @@ module.exports = retry;
 
 /***/ }),
 
-/***/ 4531:
-/***/ ((module) => {
-
-/*!
- * bytes
- * Copyright(c) 2012-2014 TJ Holowaychuk
- * Copyright(c) 2015 Jed Watson
- * MIT Licensed
- */
-
-
-
-/**
- * Module exports.
- * @public
- */
-
-module.exports = bytes;
-module.exports.format = format;
-module.exports.parse = parse;
-
-/**
- * Module variables.
- * @private
- */
-
-var formatThousandsRegExp = /\B(?=(\d{3})+(?!\d))/g;
-
-var formatDecimalsRegExp = /(?:\.0*|(\.[^0]+)0+)$/;
-
-var map = {
-  b:  1,
-  kb: 1 << 10,
-  mb: 1 << 20,
-  gb: 1 << 30,
-  tb: Math.pow(1024, 4),
-  pb: Math.pow(1024, 5),
-};
-
-var parseRegExp = /^((-|\+)?(\d+(?:\.\d+)?)) *(kb|mb|gb|tb|pb)$/i;
-
-/**
- * Convert the given value in bytes into a string or parse to string to an integer in bytes.
- *
- * @param {string|number} value
- * @param {{
- *  case: [string],
- *  decimalPlaces: [number]
- *  fixedDecimals: [boolean]
- *  thousandsSeparator: [string]
- *  unitSeparator: [string]
- *  }} [options] bytes options.
- *
- * @returns {string|number|null}
- */
-
-function bytes(value, options) {
-  if (typeof value === 'string') {
-    return parse(value);
-  }
-
-  if (typeof value === 'number') {
-    return format(value, options);
-  }
-
-  return null;
-}
-
-/**
- * Format the given value in bytes into a string.
- *
- * If the value is negative, it is kept as such. If it is a float,
- * it is rounded.
- *
- * @param {number} value
- * @param {object} [options]
- * @param {number} [options.decimalPlaces=2]
- * @param {number} [options.fixedDecimals=false]
- * @param {string} [options.thousandsSeparator=]
- * @param {string} [options.unit=]
- * @param {string} [options.unitSeparator=]
- *
- * @returns {string|null}
- * @public
- */
-
-function format(value, options) {
-  if (!Number.isFinite(value)) {
-    return null;
-  }
-
-  var mag = Math.abs(value);
-  var thousandsSeparator = (options && options.thousandsSeparator) || '';
-  var unitSeparator = (options && options.unitSeparator) || '';
-  var decimalPlaces = (options && options.decimalPlaces !== undefined) ? options.decimalPlaces : 2;
-  var fixedDecimals = Boolean(options && options.fixedDecimals);
-  var unit = (options && options.unit) || '';
-
-  if (!unit || !map[unit.toLowerCase()]) {
-    if (mag >= map.pb) {
-      unit = 'PB';
-    } else if (mag >= map.tb) {
-      unit = 'TB';
-    } else if (mag >= map.gb) {
-      unit = 'GB';
-    } else if (mag >= map.mb) {
-      unit = 'MB';
-    } else if (mag >= map.kb) {
-      unit = 'KB';
-    } else {
-      unit = 'B';
-    }
-  }
-
-  var val = value / map[unit.toLowerCase()];
-  var str = val.toFixed(decimalPlaces);
-
-  if (!fixedDecimals) {
-    str = str.replace(formatDecimalsRegExp, '$1');
-  }
-
-  if (thousandsSeparator) {
-    str = str.split('.').map(function (s, i) {
-      return i === 0
-        ? s.replace(formatThousandsRegExp, thousandsSeparator)
-        : s
-    }).join('.');
-  }
-
-  return str + unitSeparator + unit;
-}
-
-/**
- * Parse the string value into an integer in bytes.
- *
- * If no unit is given, it is assumed the value is in bytes.
- *
- * @param {number|string} val
- *
- * @returns {number|null}
- * @public
- */
-
-function parse(val) {
-  if (typeof val === 'number' && !isNaN(val)) {
-    return val;
-  }
-
-  if (typeof val !== 'string') {
-    return null;
-  }
-
-  // Test if the string passed is valid
-  var results = parseRegExp.exec(val);
-  var floatValue;
-  var unit = 'b';
-
-  if (!results) {
-    // Nothing could be extracted from the given string
-    floatValue = parseInt(val, 10);
-    unit = 'b'
-  } else {
-    // Retrieve the value and the unit
-    floatValue = parseFloat(results[1]);
-    unit = results[4].toLowerCase();
-  }
-
-  if (isNaN(floatValue)) {
-    return null;
-  }
-
-  return Math.floor(map[unit] * floatValue);
-}
-
-
-/***/ }),
-
 /***/ 4097:
 /***/ ((module) => {
 
@@ -3722,6 +3545,43 @@ RetryOperation.prototype.mainError = function() {
 
   return mainError;
 };
+
+
+/***/ }),
+
+/***/ 925:
+/***/ ((module) => {
+
+function throttle(function_, wait) {
+	if (typeof function_ !== 'function') {
+		throw new TypeError(`Expected the first argument to be a \`function\`, got \`${typeof function_}\`.`);
+	}
+
+	// TODO: Add `wait` validation too in the next major version.
+
+	let timeoutId;
+	let lastCallTime = 0;
+
+	return function throttled(...arguments_) { // eslint-disable-line func-names
+		clearTimeout(timeoutId);
+
+		const now = Date.now();
+		const timeSinceLastCall = now - lastCallTime;
+		const delayForNextCall = wait - timeSinceLastCall;
+
+		if (delayForNextCall <= 0) {
+			lastCallTime = now;
+			function_.apply(this, arguments_);
+		} else {
+			timeoutId = setTimeout(() => {
+				lastCallTime = Date.now();
+				function_.apply(this, arguments_);
+			}, delayForNextCall);
+		}
+	};
+}
+
+module.exports = throttle;
 
 
 /***/ }),
@@ -27977,54 +27837,136 @@ var core = __nccwpck_require__(7484);
 var external_fs_ = __nccwpck_require__(9896);
 // EXTERNAL MODULE: external "path"
 var external_path_ = __nccwpck_require__(6928);
-// EXTERNAL MODULE: ./node_modules/undici/index.js
-var undici = __nccwpck_require__(6752);
-// EXTERNAL MODULE: ./node_modules/async-retry/lib/index.js
-var lib = __nccwpck_require__(5195);
-// EXTERNAL MODULE: ./node_modules/bytes/index.js
-var bytes = __nccwpck_require__(4531);
-;// CONCATENATED MODULE: ./node_modules/is-plain-object/dist/is-plain-object.mjs
-/*!
- * is-plain-object <https://github.com/jonschlinkert/is-plain-object>
- *
- * Copyright (c) 2014-2017, Jon Schlinkert.
- * Released under the MIT License.
- */
-
-function isObject(o) {
-  return Object.prototype.toString.call(o) === '[object Object]';
-}
-
-function isPlainObject(o) {
-  var ctor,prot;
-
-  if (isObject(o) === false) return false;
-
-  // If has modified constructor
-  ctor = o.constructor;
-  if (ctor === undefined) return true;
-
-  // If has modified prototype
-  prot = ctor.prototype;
-  if (isObject(prot) === false) return false;
-
-  // If constructor does not have an Object-specific method
-  if (prot.hasOwnProperty('isPrototypeOf') === false) {
-    return false;
+;// CONCATENATED MODULE: ./node_modules/is-node-process/lib/index.mjs
+// src/index.ts
+function isNodeProcess() {
+  if (typeof navigator !== "undefined" && navigator.product === "ReactNative") {
+    return true;
   }
-
-  // Most likely a plain Object
-  return true;
+  if (typeof process !== "undefined") {
+    const type = process.type;
+    if (type === "renderer" || type === "worker") {
+      return false;
+    }
+    return !!(process.versions && process.versions.node);
+  }
+  return false;
 }
 
-
-
+//# sourceMappingURL=index.mjs.map
 // EXTERNAL MODULE: external "stream"
 var external_stream_ = __nccwpck_require__(2203);
 // EXTERNAL MODULE: ./node_modules/is-buffer/index.js
 var is_buffer = __nccwpck_require__(4097);
-;// CONCATENATED MODULE: ./node_modules/@vercel/blob/dist/chunk-QRRHJ574.js
+// EXTERNAL MODULE: ./node_modules/async-retry/lib/index.js
+var lib = __nccwpck_require__(5195);
+// EXTERNAL MODULE: ./node_modules/undici/index.js
+var undici = __nccwpck_require__(6752);
+// EXTERNAL MODULE: ./node_modules/throttleit/index.js
+var throttleit = __nccwpck_require__(925);
+;// CONCATENATED MODULE: ./node_modules/@vercel/blob/dist/chunk-Z56QURM6.js
 // src/helpers.ts
+
+
+// src/multipart/helpers.ts
+
+
+var supportsNewBlobFromArrayBuffer = new Promise((resolve) => {
+  try {
+    const helloAsArrayBuffer = new Uint8Array([104, 101, 108, 108, 111]);
+    const blob = new Blob([helloAsArrayBuffer]);
+    blob.text().then((text) => {
+      resolve(text === "hello");
+    }).catch(() => {
+      resolve(false);
+    });
+  } catch {
+    resolve(false);
+  }
+});
+async function toReadableStream(value) {
+  if (value instanceof ReadableStream) {
+    return value;
+  }
+  if (value instanceof Blob) {
+    return value.stream();
+  }
+  if (isNodeJsReadableStream(value)) {
+    return external_stream_.Readable.toWeb(value);
+  }
+  let streamValue;
+  if (value instanceof ArrayBuffer) {
+    streamValue = new Uint8Array(value);
+  } else if (isNodeJsBuffer(value)) {
+    streamValue = value;
+  } else {
+    streamValue = stringToUint8Array(value);
+  }
+  if (await supportsNewBlobFromArrayBuffer) {
+    return new Blob([streamValue]).stream();
+  }
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(streamValue);
+      controller.close();
+    }
+  });
+}
+function isNodeJsReadableStream(value) {
+  return typeof value === "object" && typeof value.pipe === "function" && value.readable && typeof value._read === "function" && // @ts-expect-error _readableState does exists on Readable
+  typeof value._readableState === "object";
+}
+function stringToUint8Array(s) {
+  const enc = new TextEncoder();
+  return enc.encode(s);
+}
+function isNodeJsBuffer(value) {
+  return is_buffer(value);
+}
+
+// src/bytes.ts
+var parseRegExp = /^((-|\+)?(\d+(?:\.\d+)?)) *(kb|mb|gb|tb|pb)$/i;
+var map = {
+  b: 1,
+  // eslint-disable-next-line no-bitwise -- fine
+  kb: 1 << 10,
+  // eslint-disable-next-line no-bitwise -- fine
+  mb: 1 << 20,
+  // eslint-disable-next-line no-bitwise -- fine
+  gb: 1 << 30,
+  tb: Math.pow(1024, 4),
+  pb: Math.pow(1024, 5)
+};
+function bytes(val) {
+  if (typeof val === "number" && !isNaN(val)) {
+    return val;
+  }
+  if (typeof val !== "string") {
+    return null;
+  }
+  const results = parseRegExp.exec(val);
+  let floatValue;
+  let unit = "b";
+  if (!results) {
+    floatValue = parseInt(val, 10);
+  } else {
+    const [, res, , , unitMatch] = results;
+    if (!res) {
+      return null;
+    }
+    floatValue = parseFloat(res);
+    if (unitMatch) {
+      unit = unitMatch.toLowerCase();
+    }
+  }
+  if (isNaN(floatValue)) {
+    return null;
+  }
+  return Math.floor(map[unit] * floatValue);
+}
+
+// src/helpers.ts
+var defaultVercelBlobApiUrl = "https://vercel.com/api/blob";
 function getTokenFromOptionsOrEnv(options) {
   if (options == null ? void 0 : options.token) {
     return options.token;
@@ -28032,11 +27974,11 @@ function getTokenFromOptionsOrEnv(options) {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     return process.env.BLOB_READ_WRITE_TOKEN;
   }
-  throw new chunk_QRRHJ574_BlobError(
+  throw new chunk_Z56QURM6_BlobError(
     "No token found. Either configure the `BLOB_READ_WRITE_TOKEN` environment variable, or pass a `token` option to your calls."
   );
 }
-var chunk_QRRHJ574_BlobError = class extends Error {
+var chunk_Z56QURM6_BlobError = class extends Error {
   constructor(message) {
     super(`Vercel Blob: ${message}`);
   }
@@ -28046,10 +27988,139 @@ function getDownloadUrl(blobUrl) {
   url.searchParams.set("download", "1");
   return url.toString();
 }
+function isPlainObject(value) {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return (prototype === null || prototype === Object.prototype || Object.getPrototypeOf(prototype) === null) && !(Symbol.toStringTag in value) && !(Symbol.iterator in value);
+}
+var chunk_Z56QURM6_disallowedPathnameCharacters = ["//"];
+var supportsRequestStreams = (() => {
+  if (isNodeProcess()) {
+    return true;
+  }
+  const apiUrl = getApiUrl();
+  if (apiUrl.startsWith("http://localhost")) {
+    return false;
+  }
+  let duplexAccessed = false;
+  const hasContentType = new Request(getApiUrl(), {
+    body: new ReadableStream(),
+    method: "POST",
+    // @ts-expect-error -- TypeScript doesn't yet have duplex but it's in the spec: https://github.com/microsoft/TypeScript-DOM-lib-generator/pull/1729
+    get duplex() {
+      duplexAccessed = true;
+      return "half";
+    }
+  }).headers.has("Content-Type");
+  return duplexAccessed && !hasContentType;
+})();
+function getApiUrl(pathname = "") {
+  let baseUrl = null;
+  try {
+    baseUrl = process.env.VERCEL_BLOB_API_URL || process.env.NEXT_PUBLIC_VERCEL_BLOB_API_URL;
+  } catch {
+  }
+  return `${baseUrl || defaultVercelBlobApiUrl}${pathname}`;
+}
+var TEXT_ENCODER = typeof TextEncoder === "function" ? new TextEncoder() : null;
+function computeBodyLength(body) {
+  if (!body) {
+    return 0;
+  }
+  if (typeof body === "string") {
+    if (TEXT_ENCODER) {
+      return TEXT_ENCODER.encode(body).byteLength;
+    }
+    return new Blob([body]).size;
+  }
+  if ("byteLength" in body && typeof body.byteLength === "number") {
+    return body.byteLength;
+  }
+  if ("size" in body && typeof body.size === "number") {
+    return body.size;
+  }
+  return 0;
+}
+var createChunkTransformStream = (chunkSize, onProgress) => {
+  let buffer = new Uint8Array(0);
+  return new TransformStream({
+    transform(chunk, controller) {
+      queueMicrotask(() => {
+        const newBuffer = new Uint8Array(buffer.length + chunk.byteLength);
+        newBuffer.set(buffer);
+        newBuffer.set(new Uint8Array(chunk), buffer.length);
+        buffer = newBuffer;
+        while (buffer.length >= chunkSize) {
+          const newChunk = buffer.slice(0, chunkSize);
+          controller.enqueue(newChunk);
+          onProgress == null ? void 0 : onProgress(newChunk.byteLength);
+          buffer = buffer.slice(chunkSize);
+        }
+      });
+    },
+    flush(controller) {
+      queueMicrotask(() => {
+        if (buffer.length > 0) {
+          controller.enqueue(buffer);
+          onProgress == null ? void 0 : onProgress(buffer.byteLength);
+        }
+      });
+    }
+  });
+};
+function isReadableStream(value) {
+  return (
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Not present in Node.js 16
+    globalThis.ReadableStream && // TODO: Can be removed once Node.js 16 is no more required internally
+    value instanceof ReadableStream
+  );
+}
+function isStream(value) {
+  if (isReadableStream(value)) {
+    return true;
+  }
+  if (isNodeJsReadableStream(value)) {
+    return true;
+  }
+  return false;
+}
 
 // src/api.ts
 
 
+// src/is-network-error.ts
+var objectToString = Object.prototype.toString;
+var isError = (value) => objectToString.call(value) === "[object Error]";
+var errorMessages = /* @__PURE__ */ new Set([
+  "network error",
+  // Chrome
+  "Failed to fetch",
+  // Chrome
+  "NetworkError when attempting to fetch resource.",
+  // Firefox
+  "The Internet connection appears to be offline.",
+  // Safari 16
+  "Load failed",
+  // Safari 17+
+  "Network request failed",
+  // `cross-fetch`
+  "fetch failed",
+  // Undici (Node.js)
+  "terminated"
+  // Undici (Node.js)
+]);
+function isNetworkError(error) {
+  const isValid = error && isError(error) && error.name === "TypeError" && typeof error.message === "string";
+  if (!isValid) {
+    return false;
+  }
+  if (error.message === "Load failed") {
+    return error.stack === void 0;
+  }
+  return errorMessages.has(error.message);
+}
 
 // src/debug.ts
 var debugIsActive = false;
@@ -28066,38 +28137,209 @@ function debug(message, ...args) {
   }
 }
 
+// src/fetch.ts
+
+var hasFetch = typeof undici.fetch === "function";
+var hasFetchWithUploadProgress = hasFetch && supportsRequestStreams;
+var CHUNK_SIZE = 64 * 1024;
+var blobFetch = async ({
+  input,
+  init,
+  onUploadProgress
+}) => {
+  debug("using fetch");
+  let body;
+  if (init.body) {
+    if (onUploadProgress) {
+      const stream = await toReadableStream(init.body);
+      let loaded = 0;
+      const chunkTransformStream = createChunkTransformStream(
+        CHUNK_SIZE,
+        (newLoaded) => {
+          loaded += newLoaded;
+          onUploadProgress(loaded);
+        }
+      );
+      body = stream.pipeThrough(chunkTransformStream);
+    } else {
+      body = init.body;
+    }
+  }
+  const duplex = supportsRequestStreams && body && isStream(body) ? "half" : void 0;
+  return (0,undici.fetch)(
+    input,
+    // @ts-expect-error -- Blob and Nodejs Blob are triggering type errors, fine with it
+    {
+      ...init,
+      ...init.body ? { body } : {},
+      duplex
+    }
+  );
+};
+
+// src/xhr.ts
+var hasXhr = typeof XMLHttpRequest !== "undefined";
+var blobXhr = async ({
+  input,
+  init,
+  onUploadProgress
+}) => {
+  debug("using xhr");
+  let body = null;
+  if (init.body) {
+    if (isReadableStream(init.body)) {
+      body = await new Response(init.body).blob();
+    } else {
+      body = init.body;
+    }
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(init.method || "GET", input.toString(), true);
+    if (onUploadProgress) {
+      xhr.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable) {
+          onUploadProgress(event.loaded);
+        }
+      });
+    }
+    xhr.onload = () => {
+      var _a3;
+      if ((_a3 = init.signal) == null ? void 0 : _a3.aborted) {
+        reject(new DOMException("The user aborted the request.", "AbortError"));
+        return;
+      }
+      const headers = new Headers();
+      const rawHeaders = xhr.getAllResponseHeaders().trim().split(/[\r\n]+/);
+      rawHeaders.forEach((line) => {
+        const parts = line.split(": ");
+        const key = parts.shift();
+        const value = parts.join(": ");
+        if (key) headers.set(key.toLowerCase(), value);
+      });
+      const response = new Response(xhr.response, {
+        status: xhr.status,
+        statusText: xhr.statusText,
+        headers
+      });
+      resolve(response);
+    };
+    xhr.onerror = () => {
+      reject(new TypeError("Network request failed"));
+    };
+    xhr.ontimeout = () => {
+      reject(new TypeError("Network request timed out"));
+    };
+    xhr.onabort = () => {
+      reject(new DOMException("The user aborted a request.", "AbortError"));
+    };
+    if (init.headers) {
+      const headers = new Headers(init.headers);
+      headers.forEach((value, key) => {
+        xhr.setRequestHeader(key, value);
+      });
+    }
+    if (init.signal) {
+      init.signal.addEventListener("abort", () => {
+        xhr.abort();
+      });
+      if (init.signal.aborted) {
+        xhr.abort();
+        return;
+      }
+    }
+    xhr.send(body);
+  });
+};
+
+// src/request.ts
+var blobRequest = async ({
+  input,
+  init,
+  onUploadProgress
+}) => {
+  if (onUploadProgress) {
+    if (hasFetchWithUploadProgress) {
+      return blobFetch({ input, init, onUploadProgress });
+    }
+    if (hasXhr) {
+      return blobXhr({ input, init, onUploadProgress });
+    }
+  }
+  if (hasFetch) {
+    return blobFetch({ input, init });
+  }
+  if (hasXhr) {
+    return blobXhr({ input, init });
+  }
+  throw new Error("No request implementation available");
+};
+
+// src/dom-exception.ts
+var _a2;
+var DOMException2 = (_a2 = globalThis.DOMException) != null ? _a2 : (() => {
+  try {
+    atob("~");
+  } catch (err) {
+    return Object.getPrototypeOf(err).constructor;
+  }
+})();
+
 // src/api.ts
-var BlobAccessError = class extends chunk_QRRHJ574_BlobError {
+var chunk_Z56QURM6_MAXIMUM_PATHNAME_LENGTH = 950;
+var BlobAccessError = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("Access denied, please provide a valid token for this resource.");
   }
 };
-var BlobStoreNotFoundError = class extends chunk_QRRHJ574_BlobError {
+var BlobContentTypeNotAllowedError = class extends chunk_Z56QURM6_BlobError {
+  constructor(message) {
+    super(`Content type mismatch, ${message}.`);
+  }
+};
+var BlobPathnameMismatchError = class extends chunk_Z56QURM6_BlobError {
+  constructor(message) {
+    super(
+      `Pathname mismatch, ${message}. Check the pathname used in upload() or put() matches the one from the client token.`
+    );
+  }
+};
+var BlobClientTokenExpiredError = class extends chunk_Z56QURM6_BlobError {
+  constructor() {
+    super("Client token has expired.");
+  }
+};
+var BlobFileTooLargeError = class extends chunk_Z56QURM6_BlobError {
+  constructor(message) {
+    super(`File is too large, ${message}.`);
+  }
+};
+var BlobStoreNotFoundError = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("This store does not exist.");
   }
 };
-var BlobStoreSuspendedError = class extends chunk_QRRHJ574_BlobError {
+var BlobStoreSuspendedError = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("This store has been suspended.");
   }
 };
-var BlobUnknownError = class extends chunk_QRRHJ574_BlobError {
+var BlobUnknownError = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("Unknown error, please visit https://vercel.com/help.");
   }
 };
-var BlobNotFoundError = class extends chunk_QRRHJ574_BlobError {
+var BlobNotFoundError = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("The requested blob does not exist");
   }
 };
-var BlobServiceNotAvailable = class extends chunk_QRRHJ574_BlobError {
+var BlobServiceNotAvailable = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("The blob service is currently not available. Please try again.");
   }
 };
-var BlobServiceRateLimited = class extends chunk_QRRHJ574_BlobError {
+var BlobServiceRateLimited = class extends chunk_Z56QURM6_BlobError {
   constructor(seconds) {
     super(
       `Too many requests please lower the number of concurrent requests ${seconds ? ` - try again in ${seconds} seconds` : ""}.`
@@ -28105,12 +28347,12 @@ var BlobServiceRateLimited = class extends chunk_QRRHJ574_BlobError {
     this.retryAfter = seconds != null ? seconds : 0;
   }
 };
-var BlobRequestAbortedError = class extends chunk_QRRHJ574_BlobError {
+var BlobRequestAbortedError = class extends chunk_Z56QURM6_BlobError {
   constructor() {
     super("The request was aborted.");
   }
 };
-var BLOB_API_VERSION = 7;
+var BLOB_API_VERSION = 11;
 function getApiVersion() {
   let versionOverride = null;
   try {
@@ -28118,14 +28360,6 @@ function getApiVersion() {
   } catch {
   }
   return `${versionOverride != null ? versionOverride : BLOB_API_VERSION}`;
-}
-function getApiUrl(pathname = "") {
-  let baseUrl = null;
-  try {
-    baseUrl = process.env.VERCEL_BLOB_API_URL || process.env.NEXT_PUBLIC_VERCEL_BLOB_API_URL;
-  } catch {
-  }
-  return `${baseUrl || "https://blob.vercel-storage.com"}${pathname}`;
 }
 function getRetries() {
   try {
@@ -28142,15 +28376,27 @@ function createBlobServiceRateLimited(response) {
   );
 }
 async function getBlobError(response) {
-  var _a2, _b2, _c;
+  var _a3, _b2, _c;
   let code;
   let message;
   try {
     const data = await response.json();
-    code = (_b2 = (_a2 = data.error) == null ? void 0 : _a2.code) != null ? _b2 : "unknown_error";
+    code = (_b2 = (_a3 = data.error) == null ? void 0 : _a3.code) != null ? _b2 : "unknown_error";
     message = (_c = data.error) == null ? void 0 : _c.message;
   } catch {
     code = "unknown_error";
+  }
+  if ((message == null ? void 0 : message.includes("contentType")) && message.includes("is not allowed")) {
+    code = "content_type_not_allowed";
+  }
+  if ((message == null ? void 0 : message.includes('"pathname"')) && message.includes("does not match the token payload")) {
+    code = "client_token_pathname_mismatch";
+  }
+  if (message === "Token expired") {
+    code = "client_token_expired";
+  }
+  if (message == null ? void 0 : message.includes("the file length cannot be greater than")) {
+    code = "file_too_large";
   }
   let error;
   switch (code) {
@@ -28160,6 +28406,18 @@ async function getBlobError(response) {
     case "forbidden":
       error = new BlobAccessError();
       break;
+    case "content_type_not_allowed":
+      error = new BlobContentTypeNotAllowedError(message);
+      break;
+    case "client_token_pathname_mismatch":
+      error = new BlobPathnameMismatchError(message);
+      break;
+    case "client_token_expired":
+      error = new BlobClientTokenExpiredError();
+      break;
+    case "file_too_large":
+      error = new BlobFileTooLargeError(message);
+      break;
     case "not_found":
       error = new BlobNotFoundError();
       break;
@@ -28167,7 +28425,7 @@ async function getBlobError(response) {
       error = new BlobStoreNotFoundError();
       break;
     case "bad_request":
-      error = new chunk_QRRHJ574_BlobError(message != null ? message : "Bad request");
+      error = new chunk_Z56QURM6_BlobError(message != null ? message : "Bad request");
       break;
     case "service_unavailable":
       error = new BlobServiceNotAvailable();
@@ -28183,31 +28441,75 @@ async function getBlobError(response) {
   }
   return { code, error };
 }
-async function chunk_QRRHJ574_requestApi(pathname, init, commandOptions) {
+async function chunk_Z56QURM6_requestApi(pathname, init, commandOptions) {
   const apiVersion = getApiVersion();
   const token = getTokenFromOptionsOrEnv(commandOptions);
   const extraHeaders = getProxyThroughAlternativeApiHeaderFromEnv();
   const [, , , storeId = ""] = token.split("_");
   const requestId = `${storeId}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
   let retryCount = 0;
+  let bodyLength = 0;
+  let totalLoaded = 0;
+  const sendBodyLength = (commandOptions == null ? void 0 : commandOptions.onUploadProgress) || shouldUseXContentLength();
+  if (init.body && // 1. For upload progress we always need to know the total size of the body
+  // 2. In development we need the header for put() to work correctly when passing a stream
+  sendBodyLength) {
+    bodyLength = computeBodyLength(init.body);
+  }
+  if (commandOptions == null ? void 0 : commandOptions.onUploadProgress) {
+    commandOptions.onUploadProgress({
+      loaded: 0,
+      total: bodyLength,
+      percentage: 0
+    });
+  }
   const apiResponse = await lib(
     async (bail) => {
       let res;
       try {
-        res = await (0,undici.fetch)(getApiUrl(pathname), {
-          ...init,
-          headers: {
-            "x-api-blob-request-id": requestId,
-            "x-api-blob-request-attempt": String(retryCount),
-            "x-api-version": apiVersion,
-            authorization: `Bearer ${token}`,
-            ...extraHeaders,
-            ...init.headers
-          }
+        res = await blobRequest({
+          input: getApiUrl(pathname),
+          init: {
+            ...init,
+            headers: {
+              "x-api-blob-request-id": requestId,
+              "x-api-blob-request-attempt": String(retryCount),
+              "x-api-version": apiVersion,
+              ...sendBodyLength ? { "x-content-length": String(bodyLength) } : {},
+              authorization: `Bearer ${token}`,
+              ...extraHeaders,
+              ...init.headers
+            }
+          },
+          onUploadProgress: (commandOptions == null ? void 0 : commandOptions.onUploadProgress) ? (loaded) => {
+            var _a3;
+            const total = bodyLength !== 0 ? bodyLength : loaded;
+            totalLoaded = loaded;
+            const percentage = bodyLength > 0 ? Number((loaded / total * 100).toFixed(2)) : 0;
+            if (percentage === 100 && bodyLength > 0) {
+              return;
+            }
+            (_a3 = commandOptions.onUploadProgress) == null ? void 0 : _a3.call(commandOptions, {
+              loaded,
+              // When passing a stream to put(), we have no way to know the total size of the body.
+              // Instead of defining total as total?: number we decided to set the total to the currently
+              // loaded number. This is not inaccurate and way more practical for DX.
+              // Passing down a stream to put() is very rare
+              total,
+              percentage
+            });
+          } : void 0
         });
       } catch (error2) {
-        if (error2 instanceof DOMException && error2.name === "AbortError") {
+        if (error2 instanceof DOMException2 && error2.name === "AbortError") {
           bail(new BlobRequestAbortedError());
+          return;
+        }
+        if (isNetworkError(error2)) {
+          throw error2;
+        }
+        if (error2 instanceof TypeError) {
+          bail(error2);
           return;
         }
         throw error2;
@@ -28224,7 +28526,9 @@ async function chunk_QRRHJ574_requestApi(pathname, init, commandOptions) {
     {
       retries: getRetries(),
       onRetry: (error) => {
-        debug(`retrying API request to ${pathname}`, error.message);
+        if (error instanceof Error) {
+          debug(`retrying API request to ${pathname}`, error.message);
+        }
         retryCount = retryCount + 1;
       }
     }
@@ -28232,27 +28536,40 @@ async function chunk_QRRHJ574_requestApi(pathname, init, commandOptions) {
   if (!apiResponse) {
     throw new BlobUnknownError();
   }
+  if (commandOptions == null ? void 0 : commandOptions.onUploadProgress) {
+    commandOptions.onUploadProgress({
+      loaded: totalLoaded,
+      total: totalLoaded,
+      percentage: 100
+    });
+  }
   return await apiResponse.json();
 }
 function getProxyThroughAlternativeApiHeaderFromEnv() {
   const extraHeaders = {};
   try {
-    if ("VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API" in process.env) {
-      extraHeaders["x-proxy-through-alternative-api"] = // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- we know it's here from the if
-      process.env.VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API;
-    } else if ("NEXT_PUBLIC_VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API" in process.env) {
-      extraHeaders["x-proxy-through-alternative-api"] = // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- we know it's here from the if
-      process.env.NEXT_PUBLIC_VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API;
+    if ("VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API" in process.env && process.env.VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API !== void 0) {
+      extraHeaders["x-proxy-through-alternative-api"] = process.env.VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API;
+    } else if ("NEXT_PUBLIC_VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API" in process.env && process.env.NEXT_PUBLIC_VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API !== void 0) {
+      extraHeaders["x-proxy-through-alternative-api"] = process.env.NEXT_PUBLIC_VERCEL_BLOB_PROXY_THROUGH_ALTERNATIVE_API;
     }
   } catch {
   }
   return extraHeaders;
+}
+function shouldUseXContentLength() {
+  try {
+    return process.env.VERCEL_BLOB_USE_X_CONTENT_LENGTH === "1";
+  } catch {
+    return false;
+  }
 }
 
 // src/put-helpers.ts
 var putOptionHeaderMap = {
   cacheControlMaxAge: "x-cache-control-max-age",
   addRandomSuffix: "x-add-random-suffix",
+  allowOverwrite: "x-allow-overwrite",
   contentType: "x-content-type"
 };
 function createPutHeaders(allowedOptions, options) {
@@ -28262,6 +28579,9 @@ function createPutHeaders(allowedOptions, options) {
   }
   if (allowedOptions.includes("addRandomSuffix") && options.addRandomSuffix !== void 0) {
     headers[putOptionHeaderMap.addRandomSuffix] = options.addRandomSuffix ? "1" : "0";
+  }
+  if (allowedOptions.includes("allowOverwrite") && options.allowOverwrite !== void 0) {
+    headers[putOptionHeaderMap.allowOverwrite] = options.allowOverwrite ? "1" : "0";
   }
   if (allowedOptions.includes("cacheControlMaxAge") && options.cacheControlMaxAge !== void 0) {
     headers[putOptionHeaderMap.cacheControlMaxAge] = options.cacheControlMaxAge.toString();
@@ -28275,13 +28595,25 @@ async function createPutOptions({
   getToken
 }) {
   if (!pathname) {
-    throw new chunk_QRRHJ574_BlobError("pathname is required");
+    throw new chunk_Z56QURM6_BlobError("pathname is required");
+  }
+  if (pathname.length > chunk_Z56QURM6_MAXIMUM_PATHNAME_LENGTH) {
+    throw new chunk_Z56QURM6_BlobError(
+      `pathname is too long, maximum length is ${chunk_Z56QURM6_MAXIMUM_PATHNAME_LENGTH}`
+    );
+  }
+  for (const invalidCharacter of chunk_Z56QURM6_disallowedPathnameCharacters) {
+    if (pathname.includes(invalidCharacter)) {
+      throw new chunk_Z56QURM6_BlobError(
+        `pathname cannot contain "${invalidCharacter}", please encode it if needed`
+      );
+    }
   }
   if (!options) {
-    throw new chunk_QRRHJ574_BlobError("missing options, see usage");
+    throw new chunk_Z56QURM6_BlobError("missing options, see usage");
   }
   if (options.access !== "public") {
-    throw new chunk_QRRHJ574_BlobError('access must be "public"');
+    throw new chunk_Z56QURM6_BlobError('access must be "public"');
   }
   if (extraChecks) {
     extraChecks(options);
@@ -28320,9 +28652,10 @@ async function completeMultipartUpload({
   headers,
   options
 }) {
+  const params = new URLSearchParams({ pathname });
   try {
-    const response = await chunk_QRRHJ574_requestApi(
-      `/mpu/${pathname}`,
+    const response = await chunk_Z56QURM6_requestApi(
+      `/mpu?${params.toString()}`,
       {
         method: "POST",
         headers: {
@@ -28332,7 +28665,7 @@ async function completeMultipartUpload({
           "x-mpu-upload-id": uploadId,
           // key can be any utf8 character so we need to encode it as HTTP headers can only be us-ascii
           // https://www.rfc-editor.org/rfc/rfc7230#swection-3.2.4
-          "x-mpu-key": encodeURI(key)
+          "x-mpu-key": encodeURIComponent(key)
         },
         body: JSON.stringify(parts),
         signal: options.abortSignal
@@ -28373,9 +28706,10 @@ function createCreateMultipartUploadMethod({ allowedOptions, getToken, extraChec
 }
 async function createMultipartUpload(pathname, headers, options) {
   debug("mpu: create", "pathname:", pathname);
+  const params = new URLSearchParams({ pathname });
   try {
-    const response = await chunk_QRRHJ574_requestApi(
-      `/mpu/${pathname}`,
+    const response = await chunk_Z56QURM6_requestApi(
+      `/mpu?${params.toString()}`,
       {
         method: "POST",
         headers: {
@@ -28391,14 +28725,12 @@ async function createMultipartUpload(pathname, headers, options) {
   } catch (error) {
     if (error instanceof TypeError && (error.message === "Failed to fetch" || error.message === "fetch failed")) {
       throw new BlobServiceNotAvailable();
-    } else {
-      throw error;
     }
+    throw error;
   }
 }
 
 // src/multipart/upload.ts
-
 
 function createUploadPartMethod({ allowedOptions, getToken, extraChecks }) {
   return async (pathname, body, optionsInput) => {
@@ -28410,7 +28742,7 @@ function createUploadPartMethod({ allowedOptions, getToken, extraChecks }) {
     });
     const headers = createPutHeaders(allowedOptions, options);
     if (isPlainObject(body)) {
-      throw new chunk_QRRHJ574_BlobError(
+      throw new chunk_Z56QURM6_BlobError(
         "Body must be a string, buffer or stream. You sent a plain JavaScript object, double check what you're trying to upload."
       );
     }
@@ -28437,32 +28769,29 @@ async function uploadPart({
   internalAbortController = new AbortController(),
   part
 }) {
-  var _a2, _b2, _c;
-  const responsePromise = chunk_QRRHJ574_requestApi(
-    `/mpu/${pathname}`,
+  var _a3, _b2, _c;
+  const params = new URLSearchParams({ pathname });
+  const responsePromise = chunk_Z56QURM6_requestApi(
+    `/mpu?${params.toString()}`,
     {
       signal: internalAbortController.signal,
       method: "POST",
       headers: {
         ...headers,
         "x-mpu-action": "upload",
-        "x-mpu-key": encodeURI(key),
+        "x-mpu-key": encodeURIComponent(key),
         "x-mpu-upload-id": uploadId,
         "x-mpu-part-number": part.partNumber.toString()
       },
       // weird things between undici types and native fetch types
-      body: part.blob,
-      // required in order to stream some body types to Cloudflare
-      // currently only supported in Node.js, we may have to feature detect this
-      // note: this doesn't send a content-length to the server
-      duplex: "half"
+      body: part.blob
     },
     options
   );
   function handleAbort() {
     internalAbortController.abort();
   }
-  if ((_a2 = options.abortSignal) == null ? void 0 : _a2.aborted) {
+  if ((_a3 = options.abortSignal) == null ? void 0 : _a3.aborted) {
     handleAbort();
   } else {
     (_b2 = options.abortSignal) == null ? void 0 : _b2.addEventListener("abort", handleAbort);
@@ -28480,7 +28809,8 @@ function uploadAllParts({
   pathname,
   stream,
   headers,
-  options
+  options,
+  totalToLoad
 }) {
   debug("mpu: upload init", "key:", key);
   const internalAbortController = new AbortController();
@@ -28497,6 +28827,22 @@ function uploadAllParts({
     let bytesSent = 0;
     let arrayBuffers = [];
     let currentPartBytesRead = 0;
+    let onUploadProgress;
+    const totalLoadedPerPartNumber = {};
+    if (options.onUploadProgress) {
+      onUploadProgress = throttleit(() => {
+        var _a3;
+        const loaded = Object.values(totalLoadedPerPartNumber).reduce(
+          (acc, cur) => {
+            return acc + cur;
+          },
+          0
+        );
+        const total = totalToLoad || loaded;
+        const percentage = totalToLoad > 0 ? Number(((loaded / totalToLoad || loaded) * 100).toFixed(2)) : 0;
+        (_a3 = options.onUploadProgress) == null ? void 0 : _a3.call(options, { loaded, total, percentage });
+      }, 150);
+    }
     read().catch(cancel);
     async function read() {
       debug(
@@ -28582,12 +28928,21 @@ function uploadAllParts({
         bytes(bytesSent)
       );
       try {
+        const uploadProgressForPart = options.onUploadProgress ? (event) => {
+          totalLoadedPerPartNumber[part.partNumber] = event.loaded;
+          if (onUploadProgress) {
+            onUploadProgress();
+          }
+        } : void 0;
         const completedPart = await uploadPart({
           uploadId,
           key,
           pathname,
           headers,
-          options,
+          options: {
+            ...options,
+            onUploadProgress: uploadProgressForPart
+          },
           internalAbortController,
           part
         });
@@ -28666,62 +29021,28 @@ function uploadAllParts({
 // src/put.ts
 
 
-// src/multipart/helpers.ts
-
-
-function toReadableStream(value) {
-  if (value instanceof ReadableStream) {
-    return value;
-  }
-  if (value instanceof Blob) {
-    return value.stream();
-  }
-  if (isNodeJsReadableStream(value)) {
-    return external_stream_.Readable.toWeb(value);
-  }
-  let streamValue;
-  if (value instanceof ArrayBuffer) {
-    streamValue = value;
-  } else if (isNodeJsBufferOrString(value)) {
-    streamValue = value.buffer;
-  } else {
-    streamValue = stringToUint8Array(value);
-  }
-  return new ReadableStream({
-    start(controller) {
-      controller.enqueue(streamValue);
-      controller.close();
-    }
-  });
-}
-function isNodeJsReadableStream(value) {
-  return typeof value === "object" && typeof value.pipe === "function" && value.readable && typeof value._read === "function" && // @ts-expect-error _readableState does exists on Readable
-  typeof value._readableState === "object";
-}
-function stringToUint8Array(s) {
-  const enc = new TextEncoder();
-  return enc.encode(s);
-}
-function isNodeJsBufferOrString(input) {
-  return is_buffer(input);
-}
-
 // src/multipart/uncontrolled.ts
 async function uncontrolledMultipartUpload(pathname, body, headers, options) {
   debug("mpu: init", "pathname:", pathname, "headers:", headers);
-  const stream = toReadableStream(body);
+  const optionsWithoutOnUploadProgress = {
+    ...options,
+    onUploadProgress: void 0
+  };
   const createMultipartUploadResponse = await createMultipartUpload(
     pathname,
     headers,
-    options
+    optionsWithoutOnUploadProgress
   );
+  const totalToLoad = computeBodyLength(body);
+  const stream = await toReadableStream(body);
   const parts = await uploadAllParts({
     uploadId: createMultipartUploadResponse.uploadId,
     key: createMultipartUploadResponse.key,
     pathname,
     stream,
     headers,
-    options
+    options,
+    totalToLoad
   });
   const blob = await completeMultipartUpload({
     uploadId: createMultipartUploadResponse.uploadId,
@@ -28729,7 +29050,7 @@ async function uncontrolledMultipartUpload(pathname, body, headers, options) {
     pathname,
     parts,
     headers,
-    options
+    options: optionsWithoutOnUploadProgress
   });
   return blob;
 }
@@ -28740,44 +29061,39 @@ function createPutMethod({
   getToken,
   extraChecks
 }) {
-  return async function put(pathname, bodyOrOptions, optionsInput) {
-    const isFolderCreation = pathname.endsWith("/");
-    if (!bodyOrOptions && !isFolderCreation) {
-      throw new chunk_QRRHJ574_BlobError("body is required");
+  return async function put(pathname, body, optionsInput) {
+    if (!body) {
+      throw new chunk_Z56QURM6_BlobError("body is required");
     }
-    if (bodyOrOptions && optionsInput && isFolderCreation) {
-      throw new chunk_QRRHJ574_BlobError("body is not allowed for creating empty folders");
-    }
-    const body = isFolderCreation ? void 0 : bodyOrOptions;
-    if (body !== void 0 && isPlainObject(body)) {
-      throw new chunk_QRRHJ574_BlobError(
+    if (isPlainObject(body)) {
+      throw new chunk_Z56QURM6_BlobError(
         "Body must be a string, buffer or stream. You sent a plain JavaScript object, double check what you're trying to upload."
       );
     }
     const options = await createPutOptions({
       pathname,
-      // when no body is required (for folder creations) options are the second argument
-      options: isFolderCreation ? bodyOrOptions : optionsInput,
+      options: optionsInput,
       extraChecks,
       getToken
     });
     const headers = createPutHeaders(allowedOptions, options);
-    if (options.multipart === true && body) {
+    if (options.multipart === true) {
       return uncontrolledMultipartUpload(pathname, body, headers, options);
     }
-    const response = await chunk_QRRHJ574_requestApi(
-      `/${pathname}`,
+    const onUploadProgress = options.onUploadProgress ? throttleit(options.onUploadProgress, 100) : void 0;
+    const params = new URLSearchParams({ pathname });
+    const response = await chunk_Z56QURM6_requestApi(
+      `/?${params.toString()}`,
       {
         method: "PUT",
         body,
         headers,
-        // required in order to stream some body types to Cloudflare
-        // currently only supported in Node.js, we may have to feature detect this
-        // note: this doesn't send a content-length to the server
-        duplex: "half",
         signal: options.abortSignal
       },
-      options
+      {
+        ...options,
+        onUploadProgress
+      }
     );
     return {
       url: response.url,
@@ -28790,7 +29106,6 @@ function createPutMethod({
 }
 
 // src/multipart/create-uploader.ts
-
 function createCreateMultipartUploaderMethod({ allowedOptions, getToken, extraChecks }) {
   return async (pathname, optionsInput) => {
     const options = await createPutOptions({
@@ -28810,7 +29125,7 @@ function createCreateMultipartUploaderMethod({ allowedOptions, getToken, extraCh
       uploadId: createMultipartUploadResponse.uploadId,
       async uploadPart(partNumber, body) {
         if (isPlainObject(body)) {
-          throw new chunk_QRRHJ574_BlobError(
+          throw new chunk_Z56QURM6_BlobError(
             "Body must be a string, buffer or stream. You sent a plain JavaScript object, double check what you're trying to upload."
           );
         }
@@ -28841,19 +29156,48 @@ function createCreateMultipartUploaderMethod({ allowedOptions, getToken, extraCh
   };
 }
 
+// src/create-folder.ts
+async function createFolder(pathname, options = {}) {
+  const folderPathname = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  const headers = {};
+  headers[putOptionHeaderMap.addRandomSuffix] = "0";
+  const params = new URLSearchParams({ pathname: folderPathname });
+  const response = await chunk_Z56QURM6_requestApi(
+    `/?${params.toString()}`,
+    {
+      method: "PUT",
+      headers,
+      signal: options.abortSignal
+    },
+    options
+  );
+  return {
+    url: response.url,
+    pathname: response.pathname
+  };
+}
 
-//# sourceMappingURL=chunk-QRRHJ574.js.map
+
+/*!
+ * bytes
+ * Copyright(c) 2012-2014 TJ Holowaychuk
+ * Copyright(c) 2015 Jed Watson
+ * MIT Licensed
+ */
+//# sourceMappingURL=chunk-Z56QURM6.js.map
 ;// CONCATENATED MODULE: ./node_modules/@vercel/blob/dist/index.js
 
 
 // src/del.ts
-async function del(url, options) {
+async function del(urlOrPathname, options) {
   await requestApi(
     "/delete",
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ urls: Array.isArray(url) ? url : [url] }),
+      body: JSON.stringify({
+        urls: Array.isArray(urlOrPathname) ? urlOrPathname : [urlOrPathname]
+      }),
       signal: options == null ? void 0 : options.abortSignal
     },
     options
@@ -28861,8 +29205,8 @@ async function del(url, options) {
 }
 
 // src/head.ts
-async function head(url, options) {
-  const searchParams = new URLSearchParams({ url });
+async function head(urlOrPathname, options) {
+  const searchParams = new URLSearchParams({ url: urlOrPathname });
   const response = await requestApi(
     `?${searchParams.toString()}`,
     // HEAD can't have body as a response, so we use GET
@@ -28933,16 +29277,31 @@ function mapBlobResult(blobResult) {
 }
 
 // src/copy.ts
-async function copy(fromUrl, toPathname, options) {
+async function copy(fromUrlOrPathname, toPathname, options) {
   if (!options) {
     throw new BlobError("missing options, see usage");
   }
   if (options.access !== "public") {
     throw new BlobError('access must be "public"');
   }
+  if (toPathname.length > MAXIMUM_PATHNAME_LENGTH) {
+    throw new BlobError(
+      `pathname is too long, maximum length is ${MAXIMUM_PATHNAME_LENGTH}`
+    );
+  }
+  for (const invalidCharacter of disallowedPathnameCharacters) {
+    if (toPathname.includes(invalidCharacter)) {
+      throw new BlobError(
+        `pathname cannot contain "${invalidCharacter}", please encode it if needed`
+      );
+    }
+  }
   const headers = {};
   if (options.addRandomSuffix !== void 0) {
     headers["x-add-random-suffix"] = options.addRandomSuffix ? "1" : "0";
+  }
+  if (options.allowOverwrite !== void 0) {
+    headers["x-allow-overwrite"] = options.allowOverwrite ? "1" : "0";
   }
   if (options.contentType) {
     headers["x-content-type"] = options.contentType;
@@ -28950,8 +29309,12 @@ async function copy(fromUrl, toPathname, options) {
   if (options.cacheControlMaxAge !== void 0) {
     headers["x-cache-control-max-age"] = options.cacheControlMaxAge.toString();
   }
+  const params = new URLSearchParams({
+    pathname: toPathname,
+    fromUrl: fromUrlOrPathname
+  });
   const response = await requestApi(
-    `/${toPathname}?fromUrl=${fromUrl}`,
+    `?${params.toString()}`,
     {
       method: "PUT",
       headers,
@@ -28970,19 +29333,44 @@ async function copy(fromUrl, toPathname, options) {
 
 // src/index.ts
 var put = createPutMethod({
-  allowedOptions: ["cacheControlMaxAge", "addRandomSuffix", "contentType"]
+  allowedOptions: [
+    "cacheControlMaxAge",
+    "addRandomSuffix",
+    "allowOverwrite",
+    "contentType"
+  ]
 });
 var dist_createMultipartUpload = createCreateMultipartUploadMethod({
-  allowedOptions: ["cacheControlMaxAge", "addRandomSuffix", "contentType"]
+  allowedOptions: [
+    "cacheControlMaxAge",
+    "addRandomSuffix",
+    "allowOverwrite",
+    "contentType"
+  ]
 });
 var createMultipartUploader = createCreateMultipartUploaderMethod({
-  allowedOptions: ["cacheControlMaxAge", "addRandomSuffix", "contentType"]
+  allowedOptions: [
+    "cacheControlMaxAge",
+    "addRandomSuffix",
+    "allowOverwrite",
+    "contentType"
+  ]
 });
 var dist_uploadPart = createUploadPartMethod({
-  allowedOptions: ["cacheControlMaxAge", "addRandomSuffix", "contentType"]
+  allowedOptions: [
+    "cacheControlMaxAge",
+    "addRandomSuffix",
+    "allowOverwrite",
+    "contentType"
+  ]
 });
 var dist_completeMultipartUpload = createCompleteMultipartUploadMethod({
-  allowedOptions: ["cacheControlMaxAge", "addRandomSuffix", "contentType"]
+  allowedOptions: [
+    "cacheControlMaxAge",
+    "addRandomSuffix",
+    "allowOverwrite",
+    "contentType"
+  ]
 });
 
 //# sourceMappingURL=index.js.map
@@ -29006,7 +29394,7 @@ var dist_completeMultipartUpload = createCompleteMultipartUploadMethod({
  */
 function getAllFiles(dirPath, fileList = []) {
     const files = external_fs_.readdirSync(dirPath);
-    files.forEach(file => {
+    files.forEach((file) => {
         const filePath = external_path_.join(dirPath, file);
         const stat = external_fs_.statSync(filePath);
         if (stat.isDirectory()) {
@@ -29026,10 +29414,12 @@ function getAllFiles(dirPath, fileList = []) {
  * @param destinationPath - Destination path in Vercel Blob storage
  * @returns Promise resolving to the upload result
  */
-async function uploadFile(filePath, destinationPath) {
+async function uploadFile(filePath, destinationPath, addRandomSuffix) {
     const fileStream = external_fs_.createReadStream(filePath);
     await put(destinationPath, fileStream, {
-        access: 'public'
+        access: 'public',
+        addRandomSuffix,
+        allowOverwrite: true,
     });
 }
 /**
@@ -29043,6 +29433,9 @@ async function run() {
         const sourcePath = core.getInput('source', { required: true });
         const destinationPath = core.getInput('destination', { required: true });
         const token = core.getInput('read-write-token', { required: true });
+        const addRandomSuffix = core.getBooleanInput('add-random-suffix', {
+            required: false,
+        });
         // Validate that the token was provided
         // This is a critical security requirement for accessing Vercel Blob storage
         if (!token) {
@@ -29060,7 +29453,7 @@ async function run() {
         // Handle single file upload
         if (stat.isFile()) {
             core.info(`Uploading file from ${sourcePath} to ${destinationPath}`);
-            await uploadFile(sourcePath, destinationPath);
+            await uploadFile(sourcePath, destinationPath, addRandomSuffix);
             core.info('File uploaded successfully to Vercel Blob. Check your Vercel dashboard to access the file.');
             return;
         }
@@ -29080,7 +29473,7 @@ async function run() {
                 // Create destination path by joining the destination with the relative path
                 const fileDestination = external_path_.posix.join(destinationPath, relativePath);
                 core.info(`Uploading: ${relativePath} → ${fileDestination}`);
-                await uploadFile(filePath, fileDestination);
+                await uploadFile(filePath, fileDestination, addRandomSuffix);
             }
             core.info(`Successfully uploaded ${files.length} files to Vercel Blob. Check your Vercel dashboard to access the files.`);
             return;
