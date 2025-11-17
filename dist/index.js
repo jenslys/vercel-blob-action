@@ -29414,12 +29414,11 @@ function getAllFiles(dirPath, fileList = []) {
  * @param destinationPath - Destination path in Vercel Blob storage
  * @returns Promise resolving to the upload result
  */
-async function uploadFile(filePath, destinationPath, addRandomSuffix) {
+async function uploadFile(filePath, destinationPath, options) {
     const fileStream = external_fs_.createReadStream(filePath);
     await put(destinationPath, fileStream, {
         access: 'public',
-        addRandomSuffix,
-        allowOverwrite: true,
+        ...options,
     });
 }
 /**
@@ -29436,6 +29435,13 @@ async function run() {
         const addRandomSuffix = core.getBooleanInput('add-random-suffix', {
             required: false,
         });
+        const allowOverwrite = core.getBooleanInput('allow-overwrite', {
+            required: false,
+        });
+        const uploadOptions = {
+            addRandomSuffix,
+            allowOverwrite,
+        };
         // Validate that the token was provided
         // This is a critical security requirement for accessing Vercel Blob storage
         if (!token) {
@@ -29453,7 +29459,7 @@ async function run() {
         // Handle single file upload
         if (stat.isFile()) {
             core.info(`Uploading file from ${sourcePath} to ${destinationPath}`);
-            await uploadFile(sourcePath, destinationPath, addRandomSuffix);
+            await uploadFile(sourcePath, destinationPath, uploadOptions);
             core.info('File uploaded successfully to Vercel Blob. Check your Vercel dashboard to access the file.');
             return;
         }
@@ -29473,7 +29479,7 @@ async function run() {
                 // Create destination path by joining the destination with the relative path
                 const fileDestination = external_path_.posix.join(destinationPath, relativePath);
                 core.info(`Uploading: ${relativePath} → ${fileDestination}`);
-                await uploadFile(filePath, fileDestination, addRandomSuffix);
+                await uploadFile(filePath, fileDestination, uploadOptions);
             }
             core.info(`Successfully uploaded ${files.length} files to Vercel Blob. Check your Vercel dashboard to access the files.`);
             return;

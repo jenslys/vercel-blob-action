@@ -11,6 +11,11 @@ import fs from 'fs'; // Node.js file system module for file operations
 import path from 'path'; // Node.js path module for path operations
 import { put } from '@vercel/blob'; // Vercel Blob SDK for uploading files
 
+type UploadOptions = {
+  addRandomSuffix: boolean;
+  allowOverwrite: boolean;
+};
+
 /**
  * Recursively gets all files in a directory
  * @param dirPath - Directory path to scan
@@ -45,14 +50,13 @@ function getAllFiles(dirPath: string, fileList: string[] = []): string[] {
 async function uploadFile(
   filePath: string,
   destinationPath: string,
-  addRandomSuffix: boolean,
+  options: UploadOptions,
 ): Promise<void> {
   const fileStream = fs.createReadStream(filePath);
 
   await put(destinationPath, fileStream, {
     access: 'public',
-    addRandomSuffix,
-    allowOverwrite: true,
+    ...options,
   });
 }
 
@@ -70,6 +74,13 @@ async function run(): Promise<void> {
     const addRandomSuffix = core.getBooleanInput('add-random-suffix', {
       required: false,
     });
+    const allowOverwrite = core.getBooleanInput('allow-overwrite', {
+      required: false,
+    });
+    const uploadOptions: UploadOptions = {
+      addRandomSuffix,
+      allowOverwrite,
+    };
 
     // Validate that the token was provided
     // This is a critical security requirement for accessing Vercel Blob storage
@@ -94,7 +105,7 @@ async function run(): Promise<void> {
     // Handle single file upload
     if (stat.isFile()) {
       core.info(`Uploading file from ${sourcePath} to ${destinationPath}`);
-      await uploadFile(sourcePath, destinationPath, addRandomSuffix);
+      await uploadFile(sourcePath, destinationPath, uploadOptions);
       core.info(
         'File uploaded successfully to Vercel Blob. Check your Vercel dashboard to access the file.',
       );
@@ -122,7 +133,7 @@ async function run(): Promise<void> {
         const fileDestination = path.posix.join(destinationPath, relativePath);
 
         core.info(`Uploading: ${relativePath} → ${fileDestination}`);
-        await uploadFile(filePath, fileDestination, addRandomSuffix);
+        await uploadFile(filePath, fileDestination, uploadOptions);
       }
 
       core.info(
